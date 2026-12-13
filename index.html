@@ -138,8 +138,8 @@
         <button id="btnPeriodo">Per. ▸</button>
       </div>
       <div class="fila dos">
-        <button id="btnPos0" class="pos">◄ Posesión <span class="corto0"></span></button>
-        <button id="btnPos1" class="pos">Posesión <span class="corto1"></span> ►</button>
+        <button id="btnPos0" class="pos">Posesión <span class="corto0"></span></button>
+        <button id="btnPos1" class="pos">Posesión <span class="corto1"></span></button>
       </div>
       <div class="fila dos">
         <button id="btnFlecha0" class="flecha">◄ Flecha <span class="corto0"></span></button>
@@ -204,6 +204,18 @@
     <div class="acciones">
       <button id="btnVerCompartir">🔗 Compartir</button>
     </div>
+  </div>
+  <div class="ver-video" id="verVideo" hidden>
+    <div class="pestanas" id="verVideoSel" hidden>
+      <button data-v="directo">📱 Directo</button>
+      <button data-v="youtube">▶ YouTube</button>
+    </div>
+    <div class="ver-video-caja" id="verVideoCaja">
+      <video id="verVideoDirecto" playsinline autoplay muted hidden></video>
+      <iframe id="verYoutube" title="Video del partido en YouTube" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen hidden></iframe>
+      <button id="verSonido" class="ver-sonido" hidden>🔇 Tocá para activar el sonido</button>
+    </div>
+    <p class="nota centro" id="verVideoEstado"></p>
   </div>
   <div class="ver-marcador" id="verMarcador">
     <div class="ver-eq" data-eq="0"><img class="logo" alt=""><b class="nom"></b><span class="pts">0</span><small class="info"></small></div>
@@ -364,6 +376,12 @@
   <div class="codigo-grande" id="invCodigo"></div>
   <p class="nota"><b>Para el público:</b> el link de seguimiento muestra el resultado en vivo, las estadísticas y las jugadas. Sirve para mandarlo por WhatsApp o publicarlo.</p>
   <button id="invVer" class="ancho-total verde">👁 Compartir link de seguimiento</button>
+  <p class="nota">El celular que filma transmite el video directo a la página de seguimiento (hasta 6 personas a la vez). Para más público, transmití por YouTube en vivo y pegá el link acá:</p>
+  <div class="fila">
+    <input id="invYoutube" type="url" placeholder="https://youtube.com/live/…" autocomplete="off">
+    <button id="invYoutubeGuardar">Guardar</button>
+  </div>
+  <p class="nota" id="invYoutubeEstado"></p>
   <p class="nota">Para sumar otro celular al partido: en la app escribí el código en <b>Unirse a un partido</b>, o mandale uno de estos links:</p>
   <div class="fila dos">
     <button id="invCamara">📷 Link para filmar</button>
@@ -398,6 +416,7 @@
 <script src="js/marcador.js"></script>
 <script src="js/nube.js"></script>
 <script src="js/escenario.js"></script>
+<script src="js/envivo.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

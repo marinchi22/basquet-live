@@ -140,6 +140,12 @@ window.BL = window.BL || {};
       res(await sb.from('partidos').update(f).eq('id', id));
     },
 
+    // ytId: id de 11 caracteres de un video de YouTube, o null para sacarlo.
+    async guardarYoutube(id, ytId) {
+      requiere();
+      res(await sb.from('partidos').update({ youtube_id: ytId }).eq('id', id));
+    },
+
     async borrarPartido(id) {
       requiere();
       res(await sb.from('partidos').delete().eq('id', id));
@@ -159,12 +165,14 @@ window.BL = window.BL || {};
 
     /* ---------- Tiempo real ---------- */
 
-    // manejadores: { estado(payload), pedir(), conexion(status) }
+    // manejadores: { estado(payload), pedir(), rtc(payload), conexion(status) }
+    // 'rtc' lleva la señalización del video directo (ofertas, respuestas y candidatos).
     canal(codigo, manejadores) {
       requiere();
       const ch = sb.channel('partido-' + codigo, { config: { broadcast: { self: false, ack: false } } });
       ch.on('broadcast', { event: 'estado' }, m => { if (manejadores.estado) manejadores.estado(m.payload); });
       ch.on('broadcast', { event: 'pedir' }, () => { if (manejadores.pedir) manejadores.pedir(); });
+      ch.on('broadcast', { event: 'rtc' }, m => { if (manejadores.rtc) manejadores.rtc(m.payload); });
       ch.subscribe(st => { if (manejadores.conexion) manejadores.conexion(st); });
       return {
         enviar(evento, payload) {

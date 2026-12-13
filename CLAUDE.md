@@ -22,6 +22,9 @@ y estadísticas. Hablá en **español rioplatense**; código, comentarios y text
 - El planillero es la única fuente de verdad. Transmite en cada cambio y cada 1 s con el reloj
   corriendo; los seguidores corrigen el reloj solo si difiere más de 400 ms.
 - `js/escenario.js`: canvas + cámara/video + MediaRecorder; se mueve a la pantalla que lo usa.
+- `js/envivo.js`: video directo por WebRTC del celular que filma (`camara`) a la página `ver`,
+  con señalización por el evento `rtc` del mismo canal; solo STUN, máx. 6 espectadores.
+  YouTube: el planillero guarda `partidos.youtube_id` (solo el id de 11 caracteres) y `ver` lo embebe.
 
 ## Reglas
 

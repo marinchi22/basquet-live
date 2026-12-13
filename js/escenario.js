@@ -29,6 +29,17 @@ window.BL = window.BL || {};
   S.grabando = () => !!rec && rec.state !== 'inactive';
   S.montado = () => montado;
   S.audioDestino = () => audioDest;
+  S.alCambiarFuente = null; // (fuente) => void, lo usa la app para el video en vivo
+
+  // Video para transmitir en vivo: el lienzo (cámara + marcador) y el micrófono. Solo con la cámara.
+  let streamVivo = null;
+  S.streamEnVivo = function () {
+    if (fuente !== 'camara' || !camStream || !lienzo.captureStream) return null;
+    if (!streamVivo) streamVivo = lienzo.captureStream(25);
+    streamVivo.getAudioTracks().forEach(t => streamVivo.removeTrack(t));
+    camStream.getAudioTracks().forEach(t => streamVivo.addTrack(t));
+    return streamVivo;
+  };
 
   // En modo archivo el reloj avanza con el tiempo del video.
   S.tiempoBase = () => fuente === 'archivo' ? videoArchivo.currentTime * 1000 : performance.now();
@@ -99,6 +110,7 @@ window.BL = window.BL || {};
     fuente = f;
     BL.juego.reiniciarBase();
     render();
+    if (S.alCambiarFuente) S.alCambiarFuente(f);
     BL.app.pedirWakeLock();
   }
 

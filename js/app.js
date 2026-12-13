@@ -106,6 +106,8 @@ window.BL = window.BL || {};
       clearTimeout(timerGuardar);
       guardarNube();
     }
+    if (rol === 'camara') { BL.envivo.emisor.detener(); S.alCambiarFuente = null; }
+    if (rol === 'ver') BL.envivo.espectador.cerrar();
     if (canal) { canal.cerrar(); canal = null; }
     cerrarVer();
     if (S.montado()) S.desmontar();
@@ -421,7 +423,7 @@ window.BL = window.BL || {};
       if (resp && (resp.rev || 0) > (juego.rev || 0)) juego = resp;
     } catch (_) { /* sin respaldo */ }
     J.cargar(juego, 'control');
-    partido = { id: p.id, codigo: p.codigo, estado: p.estado };
+    partido = { id: p.id, codigo: p.codigo, estado: p.estado, youtube: p.youtube_id || null };
     try {
       const pub = await N.publico(p.codigo);
       logosPartido = (pub && pub.logos) || [null, null];
@@ -648,6 +650,8 @@ window.BL = window.BL || {};
 
   $('#btnCompartirCodigo').addEventListener('click', () => {
     $('#invCodigo').textContent = partido.codigo;
+    $('#invYoutube').value = partido.youtube ? 'https://youtu.be/' + partido.youtube : '';
+    ponerTexto($('#invYoutubeEstado'), partido.youtube ? '✓ El seguimiento muestra este video de YouTube.' : '');
     $('#dlgInvitar').showModal();
   });
   function linkRol(tipo) { return location.origin + location.pathname + '#/' + tipo + '/' + partido.codigo; }
@@ -665,6 +669,20 @@ window.BL = window.BL || {};
   $('#invTablero').addEventListener('click', () => compartirLink('tablero'));
   $('#invVer').addEventListener('click', () => compartirLink('ver'));
   $('#invCerrar').addEventListener('click', () => $('#dlgInvitar').close());
+
+  $('#invYoutubeGuardar').addEventListener('click', async () => {
+    const txt = $('#invYoutube').value.trim();
+    const id = txt ? BL.idYoutube(txt) : null;
+    if (txt && !id) { BL.aviso('Ese link no parece de un video de YouTube. Copiá el link del vivo (por ejemplo youtube.com/live/… o youtu.be/…).'); return; }
+    const b = $('#invYoutubeGuardar');
+    b.disabled = true;
+    try {
+      await N.guardarYoutube(partido.id, id);
+      partido.youtube = id;
+      ponerTexto($('#invYoutubeEstado'), id ? '✓ Listo: el seguimiento muestra este video de YouTube.' : 'Se sacó el video de YouTube.');
+    } catch (e) { BL.aviso(e.message); }
+    b.disabled = false;
+  });
 
   /* ---------- Elegir jugador ---------- */
 
@@ -803,12 +821,18 @@ window.BL = window.BL || {};
     estadoCanal = '';
     canal = N.canal(codigo, {
       estado: v => J.aplicarVista(v),
+      rtc: p => { if (rol === 'camara') BL.envivo.emisor.manejar(p); },
       conexion: st => {
         estadoCanal = st;
-        if (st === 'SUBSCRIBED' && canal) canal.enviar('pedir');
+        if (st === 'SUBSCRIBED' && canal) {
+          canal.enviar('pedir');
+          if (rol === 'camara') BL.envivo.emisor.anunciar();
+        }
       }
     });
     if (tipo === 'camara') {
+      BL.envivo.emisor.iniciar(canal, S.streamEnVivo);
+      S.alCambiarFuente = () => { if (rol === 'camara') BL.envivo.emisor.reiniciar(); };
       $('#camCodigo').textContent = 'Código ' + codigo;
       S.ponerLogos(datos.logos);
       S.montar($('#slotCamara'), { archivo: false });
@@ -872,6 +896,10 @@ window.BL = window.BL || {};
     clearInterval(ver.intervalo);
     ver = null;
     document.title = 'Básquet Live';
+    $('#verYoutube').removeAttribute('src');
+    $('#verVideoDirecto').srcObject = null;
+    $('#verVideoDirecto').muted = true;
+    $('#verVideo').hidden = true;
   }
 
   async function abrirVer(codigo) {
@@ -887,7 +915,7 @@ window.BL = window.BL || {};
     if (vistaActual !== 'ver') return; // el usuario se fue mientras cargaba
     rol = 'ver';
     partido = { codigo };
-    ver = { codigo, datos: null, E: null, timerRelectura: null, intervalo: null };
+    ver = { codigo, datos: null, E: null, timerRelectura: null, intervalo: null, directo: 'esperando', eleccion: null };
     J.cargar(datos.juego, 'seguidor');
     ponerDatosVer(datos);
     $$('#verMarcador .ver-eq').forEach((el, i) => verLogo($('.logo', el), (datos.logos || [])[i]));
@@ -895,11 +923,13 @@ window.BL = window.BL || {};
     estadoCanal = '';
     canal = N.canal(codigo, {
       estado: v => J.aplicarVista(v),
+      rtc: p => { if (rol === 'ver') BL.envivo.espectador.manejar(p); },
       conexion: st => {
         estadoCanal = st;
-        if (st === 'SUBSCRIBED' && canal) canal.enviar('pedir');
+        if (st === 'SUBSCRIBED' && canal) { canal.enviar('pedir'); BL.envivo.espectador.hola(); }
       }
     });
+    BL.envivo.espectador.iniciar(canal, $('#verVideoDirecto'), st => { ver && (ver.directo = st); renderVerVideo(); });
     ver.intervalo = setInterval(() => { if (ver && ver.datos.estado !== 'finalizado') releerVer(); }, 20000);
   }
 
@@ -911,7 +941,42 @@ window.BL = window.BL || {};
       d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) + (datos.lugar ? ' · ' + datos.lugar : ''));
     document.title = ver.E.equipos[0].nombre + ' ' + ver.E.equipos[0].pts + ' – ' + ver.E.equipos[1].pts + ' ' + ver.E.equipos[1].nombre + ' · Básquet Live';
     renderVerContenido();
+    renderVerVideo();
   }
+
+  // Video del seguimiento: directo desde el celular que filma y/o YouTube. Si están los dos, se elige.
+  function renderVerVideo() {
+    if (!ver) return;
+    const yt = ver.datos && ver.datos.youtube_id;
+    const directo = ver.directo === 'en_vivo' || ver.directo === 'conectando';
+    let usar = ver.eleccion;
+    if (usar === 'directo' && !directo) usar = null;
+    if (usar === 'youtube' && !yt) usar = null;
+    if (!usar) usar = directo ? 'directo' : yt ? 'youtube' : null;
+    $('#verVideo').hidden = !usar && !['fallo', 'lleno'].includes(ver.directo);
+    $('#verVideoSel').hidden = !(directo && yt);
+    $$('#verVideoSel button').forEach(b => b.classList.toggle('activo', b.dataset.v === usar));
+    $('#verVideoDirecto').hidden = usar !== 'directo';
+    $('#verSonido').hidden = usar !== 'directo' || !$('#verVideoDirecto').muted;
+    const ifr = $('#verYoutube');
+    const src = usar === 'youtube' ? 'https://www.youtube.com/embed/' + encodeURIComponent(yt) + '?autoplay=1&mute=1&playsinline=1&rel=0' : '';
+    if (ifr.getAttribute('src') !== src) { if (src) ifr.setAttribute('src', src); else ifr.removeAttribute('src'); }
+    ifr.hidden = usar !== 'youtube';
+    $('#verVideoCaja').hidden = !usar;
+    const msg = { conectando: 'Conectando con el celular que filma…', lleno: 'El video directo está lleno (máximo ' + BL.envivo.MAX_ESPECTADORES + ' personas).' + (yt ? '' : ' Probá más tarde.'), fallo: 'No se pudo conectar el video directo desde esta red. Se reintenta solo.' }[ver.directo] || '';
+    ponerTexto($('#verVideoEstado'), usar === 'youtube' ? '' : msg);
+  }
+
+  $('#verVideoSel').addEventListener('click', ev => {
+    const b = ev.target.closest('button[data-v]');
+    if (b && ver) { ver.eleccion = b.dataset.v; renderVerVideo(); }
+  });
+  $('#verSonido').addEventListener('click', () => {
+    const v = $('#verVideoDirecto');
+    v.muted = false;
+    v.play().catch(() => {});
+    renderVerVideo();
+  });
 
   async function releerVer() {
     if (!ver) return;
@@ -1167,7 +1232,10 @@ window.BL = window.BL || {};
     if (S.montado()) S.dibujar();
     if (vistaActual === 'juego' && rol) actualizarRelojes(false);
     else if (vistaActual === 'tablero' && rol) renderTablero();
-    else if (vistaActual === 'camara' && rol) ponerTexto($('#camEstado'), textoConexion());
+    else if (vistaActual === 'camara' && rol) {
+      const n = BL.envivo.emisor.cantidad();
+      ponerTexto($('#camEstado'), textoConexion() + (n ? ' · 👁 ' + n + ' mirando' : ''));
+    }
     else if (vistaActual === 'ver' && rol) renderVerMarcador();
     requestAnimationFrame(cuadro);
   }
