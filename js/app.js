@@ -34,7 +34,7 @@ window.BL = window.BL || {};
 
   let usuario = null;
   let vistaActual = null;
-  let rol = null;        // 'local' | 'control' | 'camara' | 'tablero' | null
+  let rol = null;        // 'local' | 'control' | 'camara' | 'tablero' | 'ver' | null
   let partido = null;    // control: { id, codigo, estado } — seguidores: { codigo }
   let canal = null;
   let logosLocal = [null, null];
@@ -49,6 +49,8 @@ window.BL = window.BL || {};
   function mostrar(nombre) {
     $$('.vista').forEach(v => { v.hidden = v.id !== 'v-' + nombre; });
     document.body.classList.toggle('modo-tablero', nombre === 'tablero');
+    document.body.classList.toggle('modo-camara', nombre === 'camara');
+    document.body.classList.toggle('modo-juego', nombre === 'juego');
     vistaActual = nombre;
     window.scrollTo(0, 0);
   }
@@ -85,6 +87,9 @@ window.BL = window.BL || {};
       case 'tablero':
         abrirSeguidor(p[1], p[0]);
         break;
+      case 'ver':
+        abrirVer(p[1]);
+        break;
       case 'planilla':
         if (requiereSesion()) abrirPlanilla(p[1]);
         break;
@@ -102,6 +107,7 @@ window.BL = window.BL || {};
       guardarNube();
     }
     if (canal) { canal.cerrar(); canal = null; }
+    cerrarVer();
     if (S.montado()) S.desmontar();
     if ($('#dlgJugador').open) cerrarJugador(undefined);
     rol = null;
@@ -148,6 +154,7 @@ window.BL = window.BL || {};
   }
   $('#btnUnirCamara').addEventListener('click', () => unirse('camara'));
   $('#btnUnirTablero').addEventListener('click', () => unirse('tablero'));
+  $('#btnUnirVer').addEventListener('click', () => unirse('ver'));
   $('#inCodigo').addEventListener('input', ev => { ev.target.value = ev.target.value.toUpperCase(); });
 
   /* ===================== Logos ===================== */
@@ -326,11 +333,14 @@ window.BL = window.BL || {};
       '<span class="item-acc">' +
       '<a class="boton" href="#/juego/' + esc(p.id) + '">' + (p.estado === 'en_curso' ? 'Continuar' : 'Abrir') + '</a>' +
       '<a class="boton" href="#/planilla/' + esc(p.id) + '">Planilla</a>' +
+      '<button data-link="' + esc(p.codigo) + '" title="Compartir link de seguimiento">🔗</button>' +
       '<button data-borrar="' + esc(p.id) + '" title="Borrar">🗑</button>' +
       '</span></div>').join('');
   }
 
   $('#listaPartidos').addEventListener('click', async ev => {
+    const l = ev.target.closest('[data-link]');
+    if (l) { compartirURL(location.origin + location.pathname + '#/ver/' + l.dataset.link, 'Seguí el partido'); return; }
     const b = ev.target.closest('[data-borrar]');
     if (!b) return;
     if (!confirm('¿Borrar este partido y sus estadísticas? No se puede deshacer.')) return;
@@ -496,7 +506,7 @@ window.BL = window.BL || {};
   J.hooks.cambio = motivo => {
     if (rol === 'local') guardarLocal();
     else if (rol === 'control' && motivo !== 'carga') { programarGuardado(); transmitir(); }
-    if (motivo === 'remoto') ultimoMensaje = Date.now();
+    if (motivo === 'remoto') { ultimoMensaje = Date.now(); if (rol === 'ver') verCambioRemoto(); }
     if (vistaActual === 'juego') render();
     if (motivo === 'reloj' || motivo === 'fin') pedirWakeLock();
   };
@@ -506,7 +516,7 @@ window.BL = window.BL || {};
   const BOTONES = [
     ['p1', '+1', 'puntos'], ['p2', '+2', 'puntos'], ['p3', '+3', 'puntos'], ['m1', '−1', 'menos'],
     ['falta', 'Falta', ''], ['ast', 'Asist.', ''], ['rob', 'Robo', ''], ['reb', 'Rebote', ''],
-    ['tm', 'T. muerto', 'ancho']
+    ['tm', 'T. muerto', '']
   ];
 
   $$('.equipo').forEach(div => {
@@ -568,7 +578,11 @@ window.BL = window.BL || {};
     if (ctl) $('#jgCodigo').textContent = 'Código ' + partido.codigo;
     $('#btnCompartirCodigo').hidden = !ctl;
     $('#btnFinalizar').hidden = !ctl;
-    if (ctl) $('#btnFinalizar').textContent = partido.estado === 'finalizado' ? '↺ Reabrir' : '🏁 Finalizar';
+    if (ctl) {
+      const fin = partido.estado === 'finalizado';
+      $('#btnFinalizar').innerHTML = fin ? '↺<span class="txt"> Reabrir</span>' : '🏁<span class="txt"> Finalizar</span>';
+      $('#btnFinalizar').title = fin ? 'Reabrir' : 'Finalizar';
+    }
     $('#btnNuevo').hidden = ctl;
     $('#jgVolver').setAttribute('href', ctl ? '#/partidos' : '#/');
     $$('[data-solo-local]').forEach(el => { el.hidden = ctl; });
@@ -637,15 +651,19 @@ window.BL = window.BL || {};
     $('#dlgInvitar').showModal();
   });
   function linkRol(tipo) { return location.origin + location.pathname + '#/' + tipo + '/' + partido.codigo; }
-  async function compartirLink(tipo) {
-    const url = linkRol(tipo);
-    const texto = tipo === 'camara' ? 'Filmá el partido con el marcador' : 'Marcador en vivo';
-    if (navigator.share) { try { await navigator.share({ title: 'Básquet Live', text: texto, url }); return; } catch (_) { /* cancelado */ } }
-    try { await navigator.clipboard.writeText(url); BL.aviso('Link copiado.'); }
+  function compartirLink(tipo) {
+    const texto = tipo === 'camara' ? 'Filmá el partido con el marcador' : tipo === 'ver' ? 'Seguí el partido en vivo' : 'Marcador en vivo';
+    compartirURL(linkRol(tipo), texto);
+  }
+  // Menú de compartir del celular; si no hay, copia el link.
+  async function compartirURL(url, texto) {
+    if (navigator.share) { try { await navigator.share({ title: 'Básquet Live', text: texto, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(url); BL.aviso('Link copiado: ' + url); }
     catch (_) { prompt('Copiá este link:', url); }
   }
   $('#invCamara').addEventListener('click', () => compartirLink('camara'));
   $('#invTablero').addEventListener('click', () => compartirLink('tablero'));
+  $('#invVer').addEventListener('click', () => compartirLink('ver'));
   $('#invCerrar').addEventListener('click', () => $('#dlgInvitar').close());
 
   /* ---------- Elegir jugador ---------- */
@@ -841,6 +859,172 @@ window.BL = window.BL || {};
     }
   }
 
+  /* ===================== Seguimiento público (#/ver/CODIGO) ===================== */
+  // El marcador se actualiza al instante por el canal (como el tablero). La planilla y las
+  // jugadas se vuelven a leer de la base un ratito después de cada cambio y cada 20 s.
+
+  let ver = null; // { codigo, datos, E (completo, con eventos), pestana, timerRelectura, intervalo }
+  let verPestana = 'resumen';
+
+  function cerrarVer() {
+    if (!ver) return;
+    clearTimeout(ver.timerRelectura);
+    clearInterval(ver.intervalo);
+    ver = null;
+    document.title = 'Básquet Live';
+  }
+
+  async function abrirVer(codigo) {
+    codigo = String(codigo || '').toUpperCase();
+    if (!N.disponible) { BL.aviso('No se pudo conectar con la nube.'); location.hash = '#/'; return; }
+    mostrar('ver');
+    $('#verCont').innerHTML = '<p class="nota">Cargando…</p>';
+    ponerTexto($('#verCodigo'), codigo);
+    let datos;
+    try { datos = await N.seguimiento(codigo); }
+    catch (e) { BL.aviso(e.message); location.hash = '#/'; return; }
+    if (!datos) { BL.aviso('No existe un partido con el código ' + codigo + '.'); location.hash = '#/'; return; }
+    if (vistaActual !== 'ver') return; // el usuario se fue mientras cargaba
+    rol = 'ver';
+    partido = { codigo };
+    ver = { codigo, datos: null, E: null, timerRelectura: null, intervalo: null };
+    J.cargar(datos.juego, 'seguidor');
+    ponerDatosVer(datos);
+    $$('#verMarcador .ver-eq').forEach((el, i) => verLogo($('.logo', el), (datos.logos || [])[i]));
+    ultimoMensaje = 0;
+    estadoCanal = '';
+    canal = N.canal(codigo, {
+      estado: v => J.aplicarVista(v),
+      conexion: st => {
+        estadoCanal = st;
+        if (st === 'SUBSCRIBED' && canal) canal.enviar('pedir');
+      }
+    });
+    ver.intervalo = setInterval(() => { if (ver && ver.datos.estado !== 'finalizado') releerVer(); }, 20000);
+  }
+
+  function ponerDatosVer(datos) {
+    ver.datos = datos;
+    ver.E = J.normalizar(datos.juego);
+    const d = new Date(datos.fecha);
+    ponerTexto($('#verInfo'), d.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }) + ' · ' +
+      d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) + (datos.lugar ? ' · ' + datos.lugar : ''));
+    document.title = ver.E.equipos[0].nombre + ' ' + ver.E.equipos[0].pts + ' – ' + ver.E.equipos[1].pts + ' ' + ver.E.equipos[1].nombre + ' · Básquet Live';
+    renderVerContenido();
+  }
+
+  async function releerVer() {
+    if (!ver) return;
+    const cod = ver.codigo;
+    try {
+      const datos = await N.seguimiento(cod);
+      if (datos && ver && ver.codigo === cod) ponerDatosVer(datos);
+    } catch (_) { /* se reintenta en la próxima */ }
+  }
+
+  function verCambioRemoto() {
+    if (!ver) return;
+    clearTimeout(ver.timerRelectura);
+    ver.timerRelectura = setTimeout(releerVer, 2500); // espera a que el planillero guarde
+  }
+
+  function renderVerMarcador() {
+    const E = J.E;
+    $$('#verMarcador .ver-eq').forEach((el, i) => {
+      const t = E.equipos[i];
+      el.style.setProperty('--c', t.color);
+      ponerTexto($('.nom', el), t.nombre);
+      ponerTexto($('.pts', el), String(t.pts));
+      ponerTexto($('.info', el), 'Faltas ' + (t.faltasPer[J.clavePer()] || 0) + ' · TM ' + t.tm);
+      el.classList.toggle('con-pos', E.posesion === i);
+    });
+    const fin = ver && ver.datos && ver.datos.estado === 'finalizado';
+    ponerTexto($('#verMarcador .per'), fin ? 'FINAL' : BL.fmt.periodo(E));
+    const reloj = $('#verMarcador .reloj');
+    ponerTexto(reloj, fin ? '' : BL.fmt.juego(E.juegoMs));
+    reloj.classList.toggle('parado', !E.corriendo);
+    ponerTexto($('#verMarcador .pos'), !fin && J.posesionActiva() ? BL.fmt.posesion(E.posMs) : '');
+    const est = $('#verEstado');
+    const txt = fin ? 'Finalizado' : textoConexion().replace('el planillero', 'datos');
+    ponerTexto(est, txt);
+    est.classList.toggle('vivo', !fin && txt === '● En vivo');
+  }
+
+  // Resumen: comparación por equipo y tanteo por período.
+  function resumenVer(E) {
+    const tiros = [{ p1: 0, p2: 0, p3: 0 }, { p1: 0, p2: 0, p3: 0 }];
+    const porPer = {};
+    E.eventos.forEach(ev => {
+      if (tiros[ev.eq][ev.tipo] !== undefined) tiros[ev.eq][ev.tipo]++;
+      const v = { p1: 1, p2: 2, p3: 3, m1: -1 }[ev.tipo];
+      if (v) { const k = ev.per; porPer[k] = porPer[k] || [0, 0]; porPer[k][ev.eq] += v; }
+    });
+    const [a, b] = E.equipos;
+    const filas = [
+      ['Puntos', a.pts, b.pts], ['Libres (TL)', tiros[0].p1, tiros[1].p1], ['Dobles', tiros[0].p2, tiros[1].p2],
+      ['Triples', tiros[0].p3, tiros[1].p3], ['Asistencias', a.ast, b.ast], ['Robos', a.rob, b.rob],
+      ['Rebotes', a.reb, b.reb], ['Faltas', a.faltas, b.faltas], ['Tiempos muertos', a.tm, b.tm]
+    ];
+    const barra = (x, y, lado) => {
+      const p = x + y ? Math.round(x / (x + y) * 100) : 0;
+      return '<span class="cmp-barra ' + lado + '"><i style="width:' + p + '%"></i></span>';
+    };
+    const comparacion = '<div class="tarjeta cmp" style="--c0:' + esc(a.color) + ';--c1:' + esc(b.color) + '">' +
+      '<div class="cmp-cab"><b>' + esc(a.corto || a.nombre) + '</b><span></span><b>' + esc(b.corto || b.nombre) + '</b></div>' +
+      filas.map(([n, x, y]) => '<div class="cmp-fila"><em>' + x + '</em><span class="cmp-nom">' + n + '</span><em>' + y + '</em>' +
+        barra(x, y, 'izq') + barra(y, x, 'der') + '</div>').join('') + '</div>';
+    const pers = Object.keys(porPer).map(Number).sort((x, y) => x - y);
+    const nomPer = n => { const p = E.config.periodos; return n > p ? 'TE' + (n - p > 1 ? n - p : '') : n + (p === 4 ? '°C' : p === 2 ? '°T' : '°'); };
+    const tanteo = pers.length ? '<div class="tarjeta"><h3>Por período</h3><div class="tabla-scroll"><table class="planilla"><thead><tr><th class="izq">Equipo</th>' +
+      pers.map(n => '<th>' + nomPer(n) + '</th>').join('') + '<th>Total</th></tr></thead><tbody>' +
+      [0, 1].map(i => '<tr><td class="izq">' + esc(E.equipos[i].nombre) + '</td>' + pers.map(n => '<td>' + porPer[n][i] + '</td>').join('') +
+        '<td><b>' + E.equipos[i].pts + '</b></td></tr>').join('') + '</tbody></table></div></div>' : '';
+    return comparacion + tanteo;
+  }
+
+  // Jugada por jugada, de la más nueva a la más vieja.
+  function jugadasVer(E) {
+    if (!E.eventos.length) return '<p class="nota">Todavía no hay jugadas.</p>';
+    const nombres = {};
+    E.equipos.forEach(t => t.jugadores.forEach(j => { nombres[j.id] = '#' + j.numero + (j.nombre ? ' ' + j.nombre : ''); }));
+    const marcador = [0, 0];
+    const conTanteo = E.eventos.map(ev => {
+      const v = { p1: 1, p2: 2, p3: 3, m1: -1 }[ev.tipo];
+      if (v) marcador[ev.eq] += v;
+      return { ev, tanteo: v ? marcador[0] + '–' + marcador[1] : '' };
+    });
+    const nomPer = n => { const p = E.config.periodos; return n > p ? 'TE' : n + (p === 4 ? '°C' : p === 2 ? '°T' : '°'); };
+    return '<div class="jugadas">' + conTanteo.reverse().map(({ ev, tanteo }) => {
+      const t = E.equipos[ev.eq];
+      const puntos = ['p1', 'p2', 'p3'].indexOf(ev.tipo) >= 0;
+      return '<div class="jugada' + (puntos ? ' puntos' : '') + '" style="--c:' + esc(t.color) + '">' +
+        '<span class="j-t">' + nomPer(ev.per) + ' ' + BL.fmt.juego(ev.ms) + '</span>' +
+        '<span class="j-txt"><b>' + esc(BL.NOMBRES_ACCION[ev.tipo] || ev.tipo) + '</b> ' + esc(t.corto || t.nombre) +
+        (ev.jug ? ' · ' + esc(nombres[ev.jug] || 'jugador') : '') + '</span>' +
+        '<span class="j-tanteo">' + tanteo + '</span></div>';
+    }).join('') + '</div>';
+  }
+
+  function renderVerContenido() {
+    if (!ver || !ver.E) return;
+    $$('#verPestanas button').forEach(b => b.classList.toggle('activo', b.dataset.p === verPestana));
+    const E = ver.E;
+    const html = verPestana === 'jugadores' ? planillaHTML(E, true)
+      : verPestana === 'jugadas' ? jugadasVer(E) : resumenVer(E);
+    $('#verCont').innerHTML = html;
+  }
+
+  $('#verPestanas').addEventListener('click', ev => {
+    const b = ev.target.closest('button[data-p]');
+    if (!b) return;
+    verPestana = b.dataset.p;
+    renderVerContenido();
+  });
+
+  $('#btnVerCompartir').addEventListener('click', () => {
+    if (ver) compartirURL(location.origin + location.pathname + '#/ver/' + ver.codigo, 'Seguí el partido en vivo');
+  });
+
   /* ===================== Planilla ===================== */
 
   const COLS = [['pts', 'PTS'], ['p1', 'TL'], ['p2', '2P'], ['p3', '3P'], ['ast', 'AST'], ['rob', 'ROB'], ['reb', 'REB'], ['faltas', 'FAL']];
@@ -873,8 +1057,8 @@ window.BL = window.BL || {};
     return { t, filas, sin: hayResto ? sin : null, total };
   }
 
-  function planillaHTML(E) {
-    const cab = '<div class="pl-resultado">' + E.equipos.map((t, i) =>
+  function planillaHTML(E, sinCabecera) {
+    const cab = sinCabecera ? '' : '<div class="pl-resultado">' + E.equipos.map((t, i) =>
       '<span style="--c:' + esc(t.color) + '"><b>' + esc(t.nombre) + '</b><em>' + t.pts + '</em></span>' + (i === 0 ? '<i>–</i>' : '')).join('') + '</div>';
     return cab + [0, 1].map(i => {
       const { t, filas, sin, total } = filasPlanilla(E, i);
@@ -984,6 +1168,7 @@ window.BL = window.BL || {};
     if (vistaActual === 'juego' && rol) actualizarRelojes(false);
     else if (vistaActual === 'tablero' && rol) renderTablero();
     else if (vistaActual === 'camara' && rol) ponerTexto($('#camEstado'), textoConexion());
+    else if (vistaActual === 'ver' && rol) renderVerMarcador();
     requestAnimationFrame(cuadro);
   }
   // El reloj sigue avanzando con la pantalla en segundo plano (requestAnimationFrame se frena).

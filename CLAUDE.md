@@ -18,7 +18,7 @@ y estadísticas. Hablá en **español rioplatense**; código, comentarios y text
   estadísticas por jugador salen de `E.eventos` (`BL.statsJugadores`).
 - Roles (`js/app.js`): `local` (un celular, localStorage), `control` (planillero, guarda en
   `partidos.juego` con debounce y transmite `J.vista()` por el canal `partido-CODIGO`),
-  `camara` y `tablero` (seguidores: leen `partido_publico(codigo)` y escuchan el canal).
+  `camara`, `tablero` y `ver` (seguidores: leen `partido_publico(codigo)` y escuchan el canal).
 - El planillero es la única fuente de verdad. Transmite en cada cambio y cada 1 s con el reloj
   corriendo; los seguidores corrigen el reloj solo si difiere más de 400 ms.
 - `js/escenario.js`: canvas + cámara/video + MediaRecorder; se mueve a la pantalla que lo usa.
@@ -26,8 +26,10 @@ y estadísticas. Hablá en **español rioplatense**; código, comentarios y text
 ## Reglas
 
 - Cambios de esquema: nueva migración en `supabase/migraciones/` y aplicarla al proyecto.
-- `partido_publico` es pública a propósito (los avisos del linter por SECURITY DEFINER son
-  esperados); nunca debe devolver `eventos` ni datos de otros partidos.
+- `partido_publico` y `partido_seguimiento` son públicas a propósito (los avisos del linter por
+  SECURITY DEFINER son esperados). `partido_publico` (cámara y tablero) nunca devuelve `eventos`;
+  `partido_seguimiento` (página `#/ver/CODIGO`) sí, porque arma la planilla y las jugadas.
+  Ninguna devuelve datos de otros partidos ni del dueño.
 - Valores interpolados en HTML siempre con `esc()`.
 - Al cambiar archivos que cachea el service worker, subir la versión de `CACHE` en `sw.js`.
 - Commits solo cuando el usuario los pide.

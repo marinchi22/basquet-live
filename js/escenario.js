@@ -18,6 +18,9 @@ window.BL = window.BL || {};
   let urlArchivo = null, audioFuenteArchivo = null, audioDest = null;
   let rec = null, trozos = [], mimeRec = '', urlResultado = null, archivoResultado = null;
   let statsLocal = false, montado = false, arrastrandoBarra = false;
+  const CLAVE_FORMATO = 'basquet-live:formato';
+  let formato = 'horizontal'; // formato del video con la cámara: 'horizontal' (16:9) o 'vertical' (9:16)
+  try { if (localStorage.getItem(CLAVE_FORMATO) === 'vertical') formato = 'vertical'; } catch (_) { /* sin almacenamiento */ }
   let logos = [null, null];
 
   const S = BL.escenario = {};
@@ -165,17 +168,31 @@ window.BL = window.BL || {};
     return fuente === 'camara' ? videoCamara : fuente === 'archivo' ? videoArchivo : null;
   }
 
+  // Con la cámara el video tiene un formato fijo (horizontal por defecto), sin importar cómo
+  // esté el celular. Un video abierto desde archivo conserva su propio formato.
   function ajustarLienzo() {
     if (S.grabando()) return; // durante la grabación el tamaño no puede cambiar
-    let w = 1280, h = 720;
+    const max = BL.juego.E.config.calidad >= 1080 ? 1920 : 1280;
+    let w = max, h = Math.round(max * 9 / 16);
+    if (formato === 'vertical') { const t = w; w = h; h = t; }
     const v = videoFuente();
-    if (v && v.videoWidth) {
+    if (fuente === 'archivo' && v && v.videoWidth) {
       w = v.videoWidth; h = v.videoHeight;
-      const max = BL.juego.E.config.calidad >= 1080 ? 1920 : 1280;
       const largo = Math.max(w, h);
       if (largo > max) { const f = max / largo; w = Math.round(w * f); h = Math.round(h * f); }
     }
     if (lienzo.width !== w || lienzo.height !== h) { lienzo.width = w; lienzo.height = h; }
+  }
+
+  // Aviso (solo en pantalla, no en el video) si el celular no está en la posición del formato.
+  function revisarPosicion() {
+    const vertical = window.innerHeight > window.innerWidth;
+    const mal = fuente === 'camara' && ((formato === 'horizontal' && vertical) || (formato === 'vertical' && !vertical));
+    const aviso = $('#avisoGirar');
+    if (aviso.hidden === mal) {
+      aviso.hidden = !mal;
+      aviso.textContent = formato === 'horizontal' ? '📱↻ Girá el celular para filmar horizontal' : '📱↻ Poné el celular vertical';
+    }
   }
 
   S.dibujar = function () {
@@ -186,7 +203,10 @@ window.BL = window.BL || {};
     ctx.fillStyle = '#0b0d12';
     ctx.fillRect(0, 0, W, H);
     if (v && v.readyState >= 2 && v.videoWidth) {
-      const f = Math.min(W / v.videoWidth, H / v.videoHeight);
+      // Cámara: llena todo el cuadro (recorta lo que sobra). Archivo: se ve entero.
+      const f = fuente === 'camara'
+        ? Math.max(W / v.videoWidth, H / v.videoHeight)
+        : Math.min(W / v.videoWidth, H / v.videoHeight);
       const dw = v.videoWidth * f, dh = v.videoHeight * f;
       ctx.drawImage(v, (W - dw) / 2, (H - dh) / 2, dw, dh);
     } else {
@@ -200,6 +220,7 @@ window.BL = window.BL || {};
     const E = BL.juego.E;
     BL.dibujarMarcador(ctx, W, H, E, { logos, stats: statsLocal || E.mostrarStats });
     actualizarReproductor();
+    revisarPosicion();
   };
 
   function actualizarReproductor() {
@@ -295,14 +316,24 @@ window.BL = window.BL || {};
 
   /* ---------- Pantalla completa ---------- */
 
-  function expandir(si) {
+  // Pantalla completa. En Android además traba la orientación según el formato elegido
+  // (en iPhone no se puede: hay que girar el celular con la rotación habilitada).
+  async function expandir(si) {
     const wrap = $('#lienzoWrap');
     wrap.classList.toggle('expandido', si);
     $('#btnSalirExpandido').hidden = !si;
+    $('#flotantes').hidden = !si;
     try {
-      if (si && wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {});
-      else if (!si && document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    } catch (_) { /* iOS: queda el modo expandido por CSS */ }
+      if (si) {
+        if (wrap.requestFullscreen && !document.fullscreenElement) await wrap.requestFullscreen();
+        if (screen.orientation && screen.orientation.lock && fuente !== 'archivo') {
+          await screen.orientation.lock(formato === 'vertical' ? 'portrait' : 'landscape');
+        }
+      } else {
+        if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+        if (document.fullscreenElement) await document.exitFullscreen();
+      }
+    } catch (_) { /* sin pantalla completa o sin traba de orientación: queda el modo expandido por CSS */ }
   }
   document.addEventListener('fullscreenchange', () => {
     if (!document.fullscreenElement && $('#lienzoWrap').classList.contains('expandido')) expandir(false);
@@ -312,21 +343,38 @@ window.BL = window.BL || {};
 
   function render() {
     const g = S.grabando();
-    const bg = $('#btnGrabar');
-    bg.textContent = g ? '■ Detener' : '● Grabar';
-    bg.classList.toggle('activo', g);
+    ['#btnGrabar', '#btnGrabarFlot'].forEach(id => {
+      const bg = $(id);
+      bg.textContent = g ? '■ Detener' : '● Grabar';
+      bg.classList.toggle('activo', g);
+    });
     $('#indRec').hidden = !g;
     $('#btnStatsVideo').classList.toggle('activo', statsLocal);
+    $('#btnStatsFlot').classList.toggle('activo', statsLocal);
     $('#reproductor').hidden = fuente !== 'archivo';
     $('#btnGirar').hidden = fuente !== 'camara';
+    const bf = $('#btnFormato');
+    bf.textContent = formato === 'vertical' ? '↕ Vertical' : '↔ Horizontal';
+    bf.hidden = fuente === 'archivo';
+    bf.disabled = g;
   }
   S.render = render;
 
   $('#btnCamara').addEventListener('click', abrirCamara);
   $('#btnGirar').addEventListener('click', () => { camFrontal = !camFrontal; abrirCamara(); });
   $('#inArchivo').addEventListener('change', ev => { abrirArchivo(ev.target.files[0]); ev.target.value = ''; });
-  $('#btnGrabar').addEventListener('click', () => { if (S.grabando()) detenerGrabacion(); else iniciarGrabacion(); });
-  $('#btnStatsVideo').addEventListener('click', () => { statsLocal = !statsLocal; render(); });
+  const alternarGrabacion = () => { if (S.grabando()) detenerGrabacion(); else iniciarGrabacion(); };
+  const alternarStats = () => { statsLocal = !statsLocal; render(); };
+  $('#btnGrabar').addEventListener('click', alternarGrabacion);
+  $('#btnGrabarFlot').addEventListener('click', alternarGrabacion);
+  $('#btnStatsVideo').addEventListener('click', alternarStats);
+  $('#btnStatsFlot').addEventListener('click', alternarStats);
+  $('#btnFormato').addEventListener('click', () => {
+    if (S.grabando()) return;
+    formato = formato === 'vertical' ? 'horizontal' : 'vertical';
+    try { localStorage.setItem(CLAVE_FORMATO, formato); } catch (_) { /* sin espacio */ }
+    render();
+  });
   $('#btnExpandir').addEventListener('click', () => expandir(true));
   $('#btnSalirExpandido').addEventListener('click', () => expandir(false));
 

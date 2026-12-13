@@ -49,7 +49,8 @@
       <h2>Unirse a un partido</h2>
       <p class="nota">Ingresá el código que aparece en el celular del planillero. No hace falta cuenta.</p>
       <input id="inCodigo" maxlength="6" placeholder="ABC123" autocapitalize="characters" autocomplete="off" class="codigo">
-      <div class="fila dos">
+      <div class="fila tres">
+        <button id="btnUnirVer">👁 Seguir</button>
         <button id="btnUnirCamara">📷 Filmar</button>
         <button id="btnUnirTablero">📺 Marcador</button>
       </div>
@@ -110,13 +111,13 @@
     <a href="#/" class="boton" id="jgVolver">←</a>
     <span class="chip" id="jgCodigo" hidden></span>
     <div class="acciones">
-      <button id="btnDeshacer" title="Deshacer la última acción">↶ Deshacer</button>
-      <button id="btnVerVideo">🎥 Video</button>
-      <button id="btnCompartirCodigo" hidden>🔗 Invitar</button>
-      <button id="btnPlanilla">📋 Planilla</button>
-      <button id="btnConfig">⚙ Reglas</button>
-      <button id="btnFinalizar" hidden>🏁 Finalizar</button>
-      <button id="btnNuevo" hidden>Nuevo partido</button>
+      <button id="btnDeshacer" title="Deshacer la última acción">↶<span class="txt"> Deshacer</span></button>
+      <button id="btnVerVideo" title="Mostrar u ocultar el video">🎥<span class="txt"> Video</span></button>
+      <button id="btnCompartirCodigo" title="Sumar otro celular o compartir el link" hidden>🔗<span class="txt"> Invitar</span></button>
+      <button id="btnPlanilla" title="Planilla">📋<span class="txt"> Planilla</span></button>
+      <button id="btnConfig" title="Reglas">⚙<span class="txt"> Reglas</span></button>
+      <button id="btnFinalizar" title="Finalizar" hidden>🏁<span class="txt"> Finalizar</span></button>
+      <button id="btnNuevo" title="Nuevo partido" hidden>🆕<span class="txt"> Nuevo partido</span></button>
     </div>
   </div>
   <div class="juego">
@@ -134,7 +135,7 @@
         <button id="btn24">24</button>
         <button id="btn14">14</button>
         <button id="btnAjustar">Ajustar</button>
-        <button id="btnPeriodo">Período ▸</button>
+        <button id="btnPeriodo">Per. ▸</button>
       </div>
       <div class="fila dos">
         <button id="btnPos0" class="pos">◄ Posesión <span class="corto0"></span></button>
@@ -194,6 +195,34 @@
 </section>
 
 <!-- ===================== Planilla ===================== -->
+<!-- Seguimiento público del partido (#/ver/CODIGO): para compartir con cualquiera -->
+<section id="v-ver" class="vista" hidden>
+  <div class="cab-vista">
+    <a href="#/" class="boton">←</a>
+    <span class="chip" id="verCodigo"></span>
+    <span class="ver-estado" id="verEstado"></span>
+    <div class="acciones">
+      <button id="btnVerCompartir">🔗 Compartir</button>
+    </div>
+  </div>
+  <div class="ver-marcador" id="verMarcador">
+    <div class="ver-eq" data-eq="0"><img class="logo" alt=""><b class="nom"></b><span class="pts">0</span><small class="info"></small></div>
+    <div class="ver-centro">
+      <span class="per"></span>
+      <span class="reloj"></span>
+      <span class="pos"></span>
+    </div>
+    <div class="ver-eq" data-eq="1"><img class="logo" alt=""><b class="nom"></b><span class="pts">0</span><small class="info"></small></div>
+  </div>
+  <p class="nota centro" id="verInfo"></p>
+  <div class="pestanas" id="verPestanas">
+    <button data-p="resumen" class="activo">Resumen</button>
+    <button data-p="jugadores">Jugadores</button>
+    <button data-p="jugadas">Jugadas</button>
+  </div>
+  <div id="verCont"></div>
+</section>
+
 <section id="v-planilla" class="vista" hidden>
   <div class="cab-vista">
     <a href="#/partidos" class="boton" id="plVolver">←</a>
@@ -209,11 +238,17 @@
     <div class="lienzo-wrap" id="lienzoWrap">
       <canvas id="lienzo" width="1280" height="720"></canvas>
       <span id="indRec" class="rec" hidden>● REC</span>
+      <div id="avisoGirar" class="aviso-girar" hidden>📱↻ Girá el celular para filmar horizontal</div>
       <button id="btnSalirExpandido" class="salir-expandido" hidden>✕</button>
+      <div class="flotantes" id="flotantes" hidden>
+        <button id="btnStatsFlot" title="Estadísticas en el video">📊</button>
+        <button id="btnGrabarFlot" class="grabar">● Grabar</button>
+      </div>
     </div>
     <div class="fila fuente">
       <button id="btnCamara">📷 Cámara</button>
-      <button id="btnGirar" hidden>🔄 Girar</button>
+      <button id="btnGirar" hidden>🔄 Cambiar cámara</button>
+      <button id="btnFormato" title="Formato del video">↔ Horizontal</button>
       <label class="boton" id="lblArchivo">🎞 Abrir video<input type="file" id="inArchivo" accept="video/*" hidden></label>
       <button id="btnGrabar" class="grabar">● Grabar</button>
       <button id="btnStatsVideo">📊 Stats</button>
@@ -324,10 +359,12 @@
 </dialog>
 
 <dialog id="dlgInvitar">
-  <h2>Sumar otro celular</h2>
+  <h2>Compartir el partido</h2>
   <p>Código del partido:</p>
   <div class="codigo-grande" id="invCodigo"></div>
-  <p class="nota">En el otro celular abrí la app, escribí el código en <b>Unirse a un partido</b> y elegí <b>Filmar</b> o <b>Marcador</b>. O mandale uno de estos links:</p>
+  <p class="nota"><b>Para el público:</b> el link de seguimiento muestra el resultado en vivo, las estadísticas y las jugadas. Sirve para mandarlo por WhatsApp o publicarlo.</p>
+  <button id="invVer" class="ancho-total verde">👁 Compartir link de seguimiento</button>
+  <p class="nota">Para sumar otro celular al partido: en la app escribí el código en <b>Unirse a un partido</b>, o mandale uno de estos links:</p>
   <div class="fila dos">
     <button id="invCamara">📷 Link para filmar</button>
     <button id="invTablero">📺 Link de marcador</button>

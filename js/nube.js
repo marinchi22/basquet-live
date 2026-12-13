@@ -151,6 +151,12 @@ window.BL = window.BL || {};
       return res(await sb.rpc('partido_publico', { p_codigo: codigo }));
     },
 
+    // Página pública de seguimiento: incluye eventos, fecha y lugar.
+    async seguimiento(codigo) {
+      requiere();
+      return res(await sb.rpc('partido_seguimiento', { p_codigo: codigo }));
+    },
+
     /* ---------- Tiempo real ---------- */
 
     // manejadores: { estado(payload), pedir(), conexion(status) }
