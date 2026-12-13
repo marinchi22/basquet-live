@@ -118,7 +118,10 @@ window.BL = window.BL || {};
     if (camStream) camStream.getTracks().forEach(t => t.stop());
     camStream = null;
     videoCamara.srcObject = null;
-    if (fuente === 'camara') fuente = null;
+    if (fuente === 'camara') {
+      fuente = null;
+      if (S.alCambiarFuente) S.alCambiarFuente(null); // corta el video en vivo
+    }
   }
 
   async function abrirCamara() {

@@ -106,7 +106,7 @@ window.BL = window.BL || {};
       clearTimeout(timerGuardar);
       guardarNube();
     }
-    if (rol === 'camara') { BL.envivo.emisor.detener(); S.alCambiarFuente = null; }
+    if (rol === 'camara' || rol === 'control') { BL.envivo.emisor.detener(); S.alCambiarFuente = null; }
     if (rol === 'ver') BL.envivo.espectador.cerrar();
     if (canal) { canal.cerrar(); canal = null; }
     cerrarVer();
@@ -431,8 +431,15 @@ window.BL = window.BL || {};
     S.ponerLogos(logosPartido);
     canal = N.canal(p.codigo, {
       pedir: transmitir,
-      conexion: st => { estadoCanal = st; if (st === 'SUBSCRIBED') transmitir(); }
+      rtc: pl => { if (rol === 'control') BL.envivo.emisor.manejar(pl); },
+      conexion: st => {
+        estadoCanal = st;
+        if (st === 'SUBSCRIBED') { transmitir(); BL.envivo.emisor.anunciar(); }
+      }
     });
+    // Si el planillero también filma (🎥 Video → Cámara), transmite el video al seguimiento.
+    BL.envivo.emisor.iniciar(canal, S.streamEnVivo);
+    S.alCambiarFuente = () => { if (rol === 'control') BL.envivo.emisor.reiniciar(); };
     prepararJuego('control');
     if (juego !== p.juego) guardarNube();
   }
@@ -953,7 +960,7 @@ window.BL = window.BL || {};
     if (usar === 'directo' && !directo) usar = null;
     if (usar === 'youtube' && !yt) usar = null;
     if (!usar) usar = directo ? 'directo' : yt ? 'youtube' : null;
-    $('#verVideo').hidden = !usar && !['fallo', 'lleno'].includes(ver.directo);
+    $('#verVideo').hidden = !usar && ver.datos && ver.datos.estado === 'finalizado';
     $('#verVideoSel').hidden = !(directo && yt);
     $$('#verVideoSel button').forEach(b => b.classList.toggle('activo', b.dataset.v === usar));
     $('#verVideoDirecto').hidden = usar !== 'directo';
@@ -963,7 +970,7 @@ window.BL = window.BL || {};
     if (ifr.getAttribute('src') !== src) { if (src) ifr.setAttribute('src', src); else ifr.removeAttribute('src'); }
     ifr.hidden = usar !== 'youtube';
     $('#verVideoCaja').hidden = !usar;
-    const msg = { conectando: 'Conectando con el celular que filma…', lleno: 'El video directo está lleno (máximo ' + BL.envivo.MAX_ESPECTADORES + ' personas).' + (yt ? '' : ' Probá más tarde.'), fallo: 'No se pudo conectar el video directo desde esta red. Se reintenta solo.' }[ver.directo] || '';
+    const msg = { conectando: 'Conectando con el celular que filma…', lleno: 'El video directo está lleno (máximo ' + BL.envivo.MAX_ESPECTADORES + ' personas).' + (yt ? '' : ' Probá más tarde.'), fallo: 'No se pudo conectar el video directo desde esta red. Se reintenta solo.', esperando: '📱 Sin video por ahora: aparece solo cuando alguien filma el partido con la app.', sin_soporte: 'Este navegador no puede mostrar el video directo.' }[ver.directo] || '';
     ponerTexto($('#verVideoEstado'), usar === 'youtube' ? '' : msg);
   }
 

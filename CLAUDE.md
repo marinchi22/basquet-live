@@ -34,5 +34,6 @@ y estadísticas. Hablá en **español rioplatense**; código, comentarios y text
   `partido_seguimiento` (página `#/ver/CODIGO`) sí, porque arma la planilla y las jugadas.
   Ninguna devuelve datos de otros partidos ni del dueño.
 - Valores interpolados en HTML siempre con `esc()`.
-- Al cambiar archivos que cachea el service worker, subir la versión de `CACHE` en `sw.js`.
+- Al cambiar archivos de la app, correr `node herramientas/version.js`: sube `CACHE` en `sw.js` y el
+  `?v=` de css/js en `index.html` (GitHub Pages cachea 10 min y sin eso se mezclan versiones).
 - Commits solo cuando el usuario los pide.
