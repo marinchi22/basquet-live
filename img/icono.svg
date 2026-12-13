@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#0f1219"/>
+  <circle cx="256" cy="236" r="150" fill="#f07a16" stroke="#3a1a00" stroke-width="14"/>
+  <g fill="none" stroke="#3a1a00" stroke-width="12">
+    <line x1="106" y1="236" x2="406" y2="236"/>
+    <line x1="256" y1="86" x2="256" y2="386"/>
+    <path d="M150 130 Q210 236 150 342"/>
+    <path d="M362 130 Q302 236 362 342"/>
+  </g>
+  <rect x="96" y="400" width="320" height="64" rx="14" fill="#d6312b"/>
+  <text x="256" y="445" font-family="Arial, sans-serif" font-size="40" font-weight="900" fill="#fff" text-anchor="middle">● LIVE</text>
+</svg>

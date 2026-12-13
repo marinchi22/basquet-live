@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "basquet-live",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["herramientas/servir.js", ".", "8090"],
+      "port": 8090
+    }
+  ]
+}

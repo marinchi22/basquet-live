@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1219">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Básquet Live</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/icono.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/icono-192.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="barra" id="barra">
+  <a href="#/" class="marca">🏀 Básquet Live</a>
+  <span id="estadoRed" class="red" hidden></span>
+</header>
+
+<!-- ===================== Inicio ===================== -->
+<section id="v-inicio" class="vista" hidden>
+  <div class="columnas">
+    <div class="tarjeta">
+      <form id="formLogin" hidden>
+        <h2>Tu cuenta</h2>
+        <p class="nota">Con una cuenta guardás equipos, planteles e historial de partidos, y podés usar otro celular para filmar.</p>
+        <label>Email <input type="email" id="lgEmail" required autocomplete="username"></label>
+        <label>Contraseña <input type="password" id="lgPass" required minlength="6" autocomplete="current-password"></label>
+        <div class="fila dos">
+          <button class="verde" id="btnEntrar">Entrar</button>
+          <button type="button" id="btnRegistrar">Crear cuenta</button>
+        </div>
+      </form>
+      <div id="menuSesion" hidden>
+        <h2>Hola 👋</h2>
+        <p class="nota" id="txtUsuario"></p>
+        <div class="menu-grande">
+          <a class="boton verde" href="#/nuevo">➕ Nuevo partido</a>
+          <a class="boton" href="#/partidos">📋 Partidos</a>
+          <a class="boton" href="#/equipos">👕 Equipos y planteles</a>
+        </div>
+        <button id="btnSalir" class="chico">Cerrar sesión</button>
+      </div>
+      <p id="sinNube" class="nota" hidden>No se pudo conectar con la nube. Podés usar el partido rápido.</p>
+    </div>
+
+    <div class="tarjeta">
+      <h2>Unirse a un partido</h2>
+      <p class="nota">Ingresá el código que aparece en el celular del planillero. No hace falta cuenta.</p>
+      <input id="inCodigo" maxlength="6" placeholder="ABC123" autocapitalize="characters" autocomplete="off" class="codigo">
+      <div class="fila dos">
+        <button id="btnUnirCamara">📷 Filmar</button>
+        <button id="btnUnirTablero">📺 Marcador</button>
+      </div>
+    </div>
+
+    <div class="tarjeta">
+      <h2>Partido rápido</h2>
+      <p class="nota">Sin cuenta y en un solo celular: marcador, estadísticas, cámara o video grabado.</p>
+      <a class="boton" href="#/juego/local">Abrir partido rápido</a>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== Equipos ===================== -->
+<section id="v-equipos" class="vista" hidden>
+  <div class="cab-vista">
+    <a href="#/" class="boton">←</a>
+    <h2>Equipos y planteles</h2>
+    <button id="btnNuevoEquipo" class="verde">➕ Equipo</button>
+  </div>
+  <div id="listaEquipos" class="lista"></div>
+</section>
+
+<!-- ===================== Partidos ===================== -->
+<section id="v-partidos" class="vista" hidden>
+  <div class="cab-vista">
+    <a href="#/" class="boton">←</a>
+    <h2>Partidos</h2>
+    <a href="#/nuevo" class="boton verde">➕ Nuevo</a>
+  </div>
+  <div id="listaPartidos" class="lista"></div>
+</section>
+
+<!-- ===================== Nuevo partido ===================== -->
+<section id="v-nuevo" class="vista" hidden>
+  <div class="cab-vista">
+    <a href="#/" class="boton">←</a>
+    <h2>Nuevo partido</h2>
+  </div>
+  <form id="formNuevo" class="tarjeta angosta">
+    <p id="nvSinEquipos" class="nota" hidden>Primero cargá al menos dos equipos en <a href="#/equipos">Equipos y planteles</a>.</p>
+    <label>Local <select id="nvLocal" required></select></label>
+    <label>Visitante <select id="nvVisitante" required></select></label>
+    <label>Lugar <input id="nvLugar" maxlength="80" placeholder="Opcional"></label>
+    <div class="fila tres">
+      <label>Períodos <input type="number" id="nvPeriodos" min="1" max="8" value="4"></label>
+      <label>Min. por período <input type="number" id="nvMin" min="1" max="60" step="0.5" value="10"></label>
+      <label>Min. suplementario <input type="number" id="nvSupl" min="1" max="20" step="0.5" value="5"></label>
+    </div>
+    <label class="check"><input type="checkbox" id="nvPedirJugador" checked> Pedir el jugador en cada acción (estadísticas por jugador)</label>
+    <button class="verde grande" id="nvCrear">Crear y empezar</button>
+  </form>
+</section>
+
+<!-- ===================== Partido (planillero) ===================== -->
+<section id="v-juego" class="vista" hidden>
+  <div class="cab-vista">
+    <a href="#/" class="boton" id="jgVolver">←</a>
+    <span class="chip" id="jgCodigo" hidden></span>
+    <div class="acciones">
+      <button id="btnDeshacer" title="Deshacer la última acción">↶ Deshacer</button>
+      <button id="btnVerVideo">🎥 Video</button>
+      <button id="btnCompartirCodigo" hidden>🔗 Invitar</button>
+      <button id="btnPlanilla">📋 Planilla</button>
+      <button id="btnConfig">⚙ Reglas</button>
+      <button id="btnFinalizar" hidden>🏁 Finalizar</button>
+      <button id="btnNuevo" hidden>Nuevo partido</button>
+    </div>
+  </div>
+  <div class="juego">
+    <div class="slot-escenario" id="slotJuego"></div>
+    <div class="controles">
+      <div class="reloj">
+        <div class="periodo" id="txtPeriodo">1°C</div>
+        <div class="juego-reloj" id="txtJuego">10:00</div>
+        <div class="posesion-reloj" id="txtPosesion">24</div>
+      </div>
+      <div class="fila">
+        <button id="btnReloj" class="grande verde">▶ Iniciar</button>
+      </div>
+      <div class="fila cuatro">
+        <button id="btn24">24</button>
+        <button id="btn14">14</button>
+        <button id="btnAjustar">Ajustar</button>
+        <button id="btnPeriodo">Período ▸</button>
+      </div>
+      <div class="fila dos">
+        <button id="btnPos0" class="pos">◄ Posesión <span class="corto0"></span></button>
+        <button id="btnPos1" class="pos">Posesión <span class="corto1"></span> ►</button>
+      </div>
+      <div class="fila dos">
+        <button id="btnFlecha0" class="flecha">◄ Flecha <span class="corto0"></span></button>
+        <button id="btnFlecha1" class="flecha">Flecha <span class="corto1"></span> ►</button>
+      </div>
+      <div class="fila">
+        <button id="btnStatsTodos">📊 Mostrar estadísticas en todas las pantallas</button>
+      </div>
+      <div class="equipos">
+        <div class="equipo" data-eq="0"></div>
+        <div class="equipo" data-eq="1"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== Celular que filma ===================== -->
+<section id="v-camara" class="vista" hidden>
+  <div class="cab-vista">
+    <a href="#/" class="boton">←</a>
+    <span class="chip" id="camCodigo"></span>
+    <span class="red" id="camEstado"></span>
+  </div>
+  <div class="slot-escenario" id="slotCamara"></div>
+  <p class="nota">El marcador lo maneja el planillero desde su celular y se actualiza solo. Mantené esta pantalla abierta mientras grabás.</p>
+</section>
+
+<!-- ===================== Pantalla de marcador ===================== -->
+<section id="v-tablero" class="vista tablero" hidden>
+  <div class="tb-equipo" data-eq="0">
+    <img class="tb-logo" alt="">
+    <div class="tb-nombre"></div>
+    <div class="tb-pts"></div>
+    <div class="tb-info"></div>
+    <div class="tb-pos">🏀 POSESIÓN</div>
+  </div>
+  <div class="tb-centro">
+    <div class="tb-periodo"></div>
+    <div class="tb-reloj"></div>
+    <div class="tb-posesion"></div>
+    <div class="tb-flecha"><span class="fl0">◄</span> FLECHA <span class="fl1">►</span></div>
+    <div class="tb-estado" id="tbEstado"></div>
+  </div>
+  <div class="tb-equipo" data-eq="1">
+    <img class="tb-logo" alt="">
+    <div class="tb-nombre"></div>
+    <div class="tb-pts"></div>
+    <div class="tb-info"></div>
+    <div class="tb-pos">🏀 POSESIÓN</div>
+  </div>
+  <div class="tb-cartel" id="tbCartel" hidden></div>
+  <a href="#/" class="tb-salir">✕</a>
+</section>
+
+<!-- ===================== Planilla ===================== -->
+<section id="v-planilla" class="vista" hidden>
+  <div class="cab-vista">
+    <a href="#/partidos" class="boton" id="plVolver">←</a>
+    <h2 id="plTitulo">Planilla</h2>
+    <button id="btnCsv">⬇ Excel (CSV)</button>
+  </div>
+  <div id="planillaCont"></div>
+</section>
+
+<!-- Escenario de video: se mueve a la pantalla que lo use -->
+<div id="reservaEscenario" hidden>
+  <div id="escenario" class="pantalla" hidden>
+    <div class="lienzo-wrap" id="lienzoWrap">
+      <canvas id="lienzo" width="1280" height="720"></canvas>
+      <span id="indRec" class="rec" hidden>● REC</span>
+      <button id="btnSalirExpandido" class="salir-expandido" hidden>✕</button>
+    </div>
+    <div class="fila fuente">
+      <button id="btnCamara">📷 Cámara</button>
+      <button id="btnGirar" hidden>🔄 Girar</button>
+      <label class="boton" id="lblArchivo">🎞 Abrir video<input type="file" id="inArchivo" accept="video/*" hidden></label>
+      <button id="btnGrabar" class="grabar">● Grabar</button>
+      <button id="btnStatsVideo">📊 Stats</button>
+      <button id="btnExpandir" title="Pantalla completa">⛶</button>
+    </div>
+    <div class="fila reproductor" id="reproductor" hidden>
+      <button id="btnPlay">▶</button>
+      <input type="range" id="barraVideo" min="0" max="1000" value="0">
+      <span id="tiempoVideo">0:00 / 0:00</span>
+    </div>
+  </div>
+</div>
+
+<video id="videoCamara" class="oculto" playsinline muted></video>
+<video id="videoArchivo" class="oculto" playsinline></video>
+
+<div id="toast" class="toast" hidden></div>
+
+<!-- ===================== Diálogos ===================== -->
+<dialog id="dlgConfig">
+  <form method="dialog" id="formConfig">
+    <h2>Reglas del partido</h2>
+    <div class="config-equipos" id="cfEquipos">
+      <fieldset>
+        <legend>Local</legend>
+        <label>Nombre <input id="cfNombre0" maxlength="40"></label>
+        <label>Abreviatura <input id="cfCorto0" maxlength="4"></label>
+        <label>Color <input type="color" id="cfColor0"></label>
+        <div class="logo-cfg" data-solo-local>
+          <img id="cfLogoPrev0" alt="">
+          <label class="boton">Subir logo<input type="file" id="cfLogo0" accept="image/*" hidden></label>
+          <button type="button" id="cfQuitar0">Quitar</button>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Visitante</legend>
+        <label>Nombre <input id="cfNombre1" maxlength="40"></label>
+        <label>Abreviatura <input id="cfCorto1" maxlength="4"></label>
+        <label>Color <input type="color" id="cfColor1"></label>
+        <div class="logo-cfg" data-solo-local>
+          <img id="cfLogoPrev1" alt="">
+          <label class="boton">Subir logo<input type="file" id="cfLogo1" accept="image/*" hidden></label>
+          <button type="button" id="cfQuitar1">Quitar</button>
+        </div>
+      </fieldset>
+    </div>
+    <fieldset class="reglas">
+      <legend>Reglas</legend>
+      <label>Períodos <input type="number" id="cfPeriodos" min="1" max="8"></label>
+      <label>Minutos por período <input type="number" id="cfMinPeriodo" min="1" max="60" step="0.5"></label>
+      <label>Minutos suplementario <input type="number" id="cfMinSupl" min="1" max="20" step="0.5"></label>
+      <label>Posesión (seg) <input type="number" id="cfPosesion" min="5" max="60"></label>
+      <label>Posesión corta (seg) <input type="number" id="cfPosesionCorta" min="5" max="60"></label>
+      <label>Calidad de grabación
+        <select id="cfCalidad"><option value="720">720p (recomendado)</option><option value="1080">1080p</option></select>
+      </label>
+      <label class="check"><input type="checkbox" id="cfAuto"> Posesión automática (dobles/triples, robos y rebotes cambian la posesión y reinician el reloj)</label>
+      <label class="check"><input type="checkbox" id="cfPedirJugador"> Pedir el jugador en cada acción</label>
+      <label class="check"><input type="checkbox" id="cfBocina"> Bocina al terminar el período o la posesión</label>
+    </fieldset>
+    <p class="nota">Los cambios de minutos se aplican al próximo período o al nuevo partido.</p>
+    <menu>
+      <button value="cancel" formnovalidate>Cancelar</button>
+      <button value="ok" class="verde">Guardar</button>
+    </menu>
+  </form>
+</dialog>
+
+<dialog id="dlgJugador">
+  <h2 id="jsTitulo">¿Quién?</h2>
+  <div id="jsLista" class="grilla-jugadores"></div>
+  <div class="fila agregar-jugador">
+    <input type="number" id="jsNumero" min="0" max="99" placeholder="N°">
+    <input id="jsNombre" maxlength="40" placeholder="Nombre (opcional)">
+    <button type="button" id="jsAgregar">Agregar</button>
+  </div>
+  <menu>
+    <button type="button" id="jsSin">Sin jugador</button>
+    <button type="button" id="jsCancelar">Cancelar</button>
+  </menu>
+</dialog>
+
+<dialog id="dlgEquipo">
+  <form id="formEquipo">
+    <h2 id="eqTitulo">Equipo</h2>
+    <div class="fila tres">
+      <label>Nombre <input id="eqNombre" maxlength="40" required></label>
+      <label>Abreviatura <input id="eqCorto" maxlength="4" required></label>
+      <label>Color <input type="color" id="eqColor" value="#1e6bd6"></label>
+    </div>
+    <div class="logo-cfg">
+      <img id="eqLogoPrev" alt="">
+      <label class="boton">Subir logo<input type="file" id="eqLogo" accept="image/*" hidden></label>
+      <button type="button" id="eqQuitarLogo">Quitar logo</button>
+    </div>
+    <h3>Plantel</h3>
+    <table class="plantel">
+      <thead><tr><th>N°</th><th>Nombre</th><th>Activo</th><th></th></tr></thead>
+      <tbody id="eqJugadores"></tbody>
+    </table>
+    <button type="button" id="eqAgregarJugador">➕ Agregar jugador</button>
+    <menu>
+      <button type="button" id="eqBorrar" class="rojo">Borrar equipo</button>
+      <button type="button" id="eqCancelar">Cancelar</button>
+      <button class="verde" id="eqGuardar">Guardar</button>
+    </menu>
+  </form>
+</dialog>
+
+<dialog id="dlgInvitar">
+  <h2>Sumar otro celular</h2>
+  <p>Código del partido:</p>
+  <div class="codigo-grande" id="invCodigo"></div>
+  <p class="nota">En el otro celular abrí la app, escribí el código en <b>Unirse a un partido</b> y elegí <b>Filmar</b> o <b>Marcador</b>. O mandale uno de estos links:</p>
+  <div class="fila dos">
+    <button id="invCamara">📷 Link para filmar</button>
+    <button id="invTablero">📺 Link de marcador</button>
+  </div>
+  <menu><button id="invCerrar">Cerrar</button></menu>
+</dialog>
+
+<dialog id="dlgPlanilla" class="ancho">
+  <h2 id="dpTitulo">Planilla</h2>
+  <div id="dpCont"></div>
+  <menu>
+    <button id="dpCsv">⬇ Excel (CSV)</button>
+    <button id="dpCerrar">Cerrar</button>
+  </menu>
+</dialog>
+
+<dialog id="dlgVideo">
+  <h2>Video listo</h2>
+  <video id="videoResultado" controls playsinline></video>
+  <p class="nota" id="infoResultado"></p>
+  <menu>
+    <a id="lnkDescargar" class="boton verde" download>⬇ Descargar</a>
+    <button id="btnCompartir" hidden>Compartir</button>
+    <button id="btnCerrarVideo">Cerrar</button>
+  </menu>
+</dialog>
+
+<script src="js/vendor/supabase.js"></script>
+<script src="js/config.js"></script>
+<script src="js/juego.js"></script>
+<script src="js/marcador.js"></script>
+<script src="js/nube.js"></script>
+<script src="js/escenario.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
