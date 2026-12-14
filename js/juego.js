@@ -14,6 +14,7 @@ window.BL = window.BL || {};
   function equipoNuevo(nombre, corto, color, jugadores) {
     return {
       nombre, corto, color, jugadores: jugadores || [],
+      enCancha: [],       // ids de los jugadores en cancha (vacío: todavía no se cargó el quinteto)
       pts: 0, faltas: 0, faltasPer: {}, ast: 0, rob: 0, reb: 0, tm: 0
     };
   }
@@ -45,7 +46,8 @@ window.BL = window.BL || {};
     const r = Object.assign(n, e);
     r.config = Object.assign({}, CONFIG_BASE, e.config);
     r.equipos = e.equipos.map(q => Object.assign(equipoNuevo('', '', '#777777'), q, {
-      faltasPer: q.faltasPer || {}, jugadores: q.jugadores || []
+      faltasPer: q.faltasPer || {}, jugadores: q.jugadores || [],
+      enCancha: Array.isArray(q.enCancha) ? q.enCancha : []
     }));
     r.eventos = Array.isArray(e.eventos) ? e.eventos : [];
     return r;
@@ -231,6 +233,21 @@ window.BL = window.BL || {};
     });
   };
 
+  // Cambio de jugadores: enCancha es la lista completa de los que quedan en cancha.
+  // Guarda un evento 'cambio' con los que entran y los que salen (no suma estadísticas).
+  J.cambiarJugadores = function (i, enCancha) {
+    J.accion(E => {
+      const t = E.equipos[i];
+      const antes = t.enCancha || [];
+      const entra = enCancha.filter(id => antes.indexOf(id) < 0);
+      const sale = antes.filter(id => enCancha.indexOf(id) < 0);
+      t.enCancha = enCancha.slice();
+      if (!entra.length && !sale.length) return;
+      E.eventos.push({ id: idNuevo(), eq: i, jug: null, tipo: 'cambio', entra, sale, per: E.periodo, ms: Math.round(E.juegoMs), t: Date.now() });
+      E.ultimo = null;
+    });
+  };
+
   /* ---------- Sincronización ---------- */
 
   // Lo que se transmite a la cámara y al marcador: todo menos los eventos y los planteles.
@@ -239,7 +256,7 @@ window.BL = window.BL || {};
     const v = Object.assign({}, E, { eventos: undefined });
     v.equipos = E.equipos.map(t => Object.assign({}, t, { jugadores: undefined }));
     delete v.eventos;
-    v.equipos.forEach(t => { delete t.jugadores; });
+    v.equipos.forEach(t => { delete t.jugadores; delete t.enCancha; });
     return v;
   };
 
@@ -314,6 +331,6 @@ window.BL = window.BL || {};
 
   BL.NOMBRES_ACCION = {
     p1: '+1', p2: '+2', p3: '+3', m1: '−1', falta: 'FALTA', ast: 'ASISTENCIA',
-    rob: 'ROBO', reb: 'REBOTE', tm: 'TIEMPO MUERTO'
+    rob: 'ROBO', reb: 'REBOTE', tm: 'TIEMPO MUERTO', cambio: 'CAMBIO'
   };
 })(window.BL);

@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="img/icono.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/icono-192.png">
-<link rel="stylesheet" href="css/app.css?v=8">
+<link rel="stylesheet" href="css/app.css?v=9">
 </head>
 <body>
 <header class="barra" id="barra">
@@ -343,6 +343,21 @@
   </menu>
 </dialog>
 
+<dialog id="dlgCambio">
+  <h2 id="cbTitulo">Cambio</h2>
+  <p class="nota" id="cbNota">Tocá a los jugadores para ponerlos o sacarlos de la cancha.</p>
+  <div id="cbLista" class="grilla-jugadores cambio"></div>
+  <div class="fila agregar-jugador">
+    <input type="number" id="cbNumero" min="0" max="99" placeholder="N°">
+    <input id="cbNombre" maxlength="40" placeholder="Nombre (opcional)">
+    <button type="button" id="cbAgregar">Agregar</button>
+  </div>
+  <menu>
+    <button type="button" id="cbCancelar">Cancelar</button>
+    <button type="button" id="cbGuardar" class="verde">Guardar</button>
+  </menu>
+</dialog>
+
 <dialog id="dlgEquipo">
   <form id="formEquipo">
     <h2 id="eqTitulo">Equipo</h2>
@@ -410,13 +425,13 @@
   </menu>
 </dialog>
 
-<script src="js/vendor/supabase.js?v=8"></script>
-<script src="js/config.js?v=8"></script>
-<script src="js/juego.js?v=8"></script>
-<script src="js/marcador.js?v=8"></script>
-<script src="js/nube.js?v=8"></script>
-<script src="js/escenario.js?v=8"></script>
-<script src="js/envivo.js?v=8"></script>
-<script src="js/app.js?v=8"></script>
+<script src="js/vendor/supabase.js?v=9"></script>
+<script src="js/config.js?v=9"></script>
+<script src="js/juego.js?v=9"></script>
+<script src="js/marcador.js?v=9"></script>
+<script src="js/nube.js?v=9"></script>
+<script src="js/escenario.js?v=9"></script>
+<script src="js/envivo.js?v=9"></script>
+<script src="js/app.js?v=9"></script>
 </body>
 </html>

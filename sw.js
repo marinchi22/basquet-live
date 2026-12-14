@@ -1,6 +1,6 @@
 // Service worker: permite abrir la app sin conexión. Primero intenta la red (para tomar
 // siempre la última versión) y si no hay, usa la copia guardada. Supabase no pasa por acá.
-const CACHE = 'basquet-live-v8';
+const CACHE = 'basquet-live-v9';
 const ARCHIVOS = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/vendor/supabase.js', 'js/config.js', 'js/juego.js', 'js/marcador.js', 'js/nube.js', 'js/escenario.js', 'js/envivo.js', 'js/app.js',

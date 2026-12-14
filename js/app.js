@@ -531,7 +531,8 @@ window.BL = window.BL || {};
   $$('.equipo').forEach(div => {
     const i = Number(div.dataset.eq);
     div.innerHTML =
-      '<div class="cab"><img class="logo" alt=""><span class="nombre"></span><span class="pts">0</span></div>' +
+      '<div class="cab"><img class="logo" alt=""><span class="nombre"></span>' +
+      '<button type="button" class="btn-cambio" data-a="cambio" title="Cambio de jugadores">⇄</button><span class="pts">0</span></div>' +
       '<div class="botones">' +
       BOTONES.map(([a, txt, cls]) =>
         '<button data-a="' + a + '" class="' + cls + '">' + txt +
@@ -545,6 +546,7 @@ window.BL = window.BL || {};
   });
 
   async function accionPedida(i, a) {
+    if (a === 'cambio') { abrirCambio(i); return; }
     const E = J.E;
     const pedir = E.config.pedirJugador && ACCIONES_CON_JUGADOR.indexOf(a) >= 0 &&
       (rol === 'control' || E.equipos[i].jugadores.length > 0);
@@ -703,12 +705,20 @@ window.BL = window.BL || {};
       const st = BL.statsJugadores(J.E);
       $('#jsTitulo').textContent = BL.NOMBRES_ACCION[a] + ' · ' + t.nombre;
       const lista = t.jugadores.slice().sort((x, y) => x.numero - y.numero);
-      $('#jsLista').innerHTML = lista.map(j => {
+      const cancha = t.enCancha || [];
+      const boton = j => {
         const s = st[j.id] || { pts: 0, faltas: 0 };
         return '<button type="button" data-id="' + esc(j.id) + '" style="--c:' + esc(t.color) + '">' +
           '<b>' + j.numero + '</b><small>' + esc(j.nombre) + '</small>' +
           '<i' + (s.faltas >= 5 ? ' class="excluido"' : '') + '>' + s.pts + ' pts · ' + s.faltas + ' F</i></button>';
-      }).join('') || '<p class="nota">Sin plantel cargado: agregá jugadores abajo.</p>';
+      };
+      // Con el quinteto cargado, primero los que están en cancha y después el banco.
+      const enC = lista.filter(j => cancha.indexOf(j.id) >= 0);
+      const banco = lista.filter(j => cancha.indexOf(j.id) < 0);
+      $('#jsLista').innerHTML = !lista.length ? '<p class="nota">Sin plantel cargado: agregá jugadores abajo.</p>'
+        : !enC.length ? lista.map(boton).join('')
+        : '<p class="sub">En cancha</p>' + enC.map(boton).join('') +
+          (banco.length ? '<p class="sub">Banco</p>' + banco.map(boton).join('') : '');
       $('#jsNumero').value = '';
       $('#jsNombre').value = '';
       $('#dlgJugador').showModal();
@@ -738,6 +748,67 @@ window.BL = window.BL || {};
     const nuevo = { id: 'l' + J.idNuevo(), numero: n, nombre: $('#jsNombre').value.trim() };
     J.accion(E => { E.equipos[jsEquipo].jugadores.push(nuevo); });
     cerrarJugador(nuevo.id);
+  });
+
+  /* ---------- Cambios de jugadores ---------- */
+
+  let cbEquipo = 0, cbSel = [];
+
+  function abrirCambio(i) {
+    cbEquipo = i;
+    cbSel = (J.E.equipos[i].enCancha || []).slice();
+    $('#cbTitulo').textContent = 'Cambio · ' + J.E.equipos[i].nombre;
+    $('#cbNumero').value = '';
+    $('#cbNombre').value = '';
+    renderCambio();
+    $('#dlgCambio').showModal();
+  }
+
+  function renderCambio() {
+    const t = J.E.equipos[cbEquipo];
+    const st = BL.statsJugadores(J.E);
+    const lista = t.jugadores.slice().sort((x, y) => x.numero - y.numero);
+    $('#cbLista').innerHTML = lista.map(j => {
+      const s = st[j.id] || { faltas: 0 };
+      const dentro = cbSel.indexOf(j.id) >= 0;
+      return '<button type="button" data-id="' + esc(j.id) + '" class="' + (dentro ? 'dentro' : '') + '" style="--c:' + esc(t.color) + '">' +
+        '<b>' + j.numero + '</b><small>' + esc(j.nombre) + '</small>' +
+        '<i' + (s.faltas >= 5 ? ' class="excluido"' : '') + '>' + (dentro ? 'en cancha' : 'banco') + ' · ' + s.faltas + ' F</i></button>';
+    }).join('') || '<p class="nota">Sin plantel cargado: agregá jugadores abajo.</p>';
+    const n = cbSel.length;
+    const nota = $('#cbNota');
+    nota.textContent = n + ' en cancha' + (n > 5 ? ': son más de 5' : n < 5 && lista.length >= 5 ? ': faltan ' + (5 - n) : '');
+    nota.classList.toggle('alerta', n > 5);
+    $('#cbGuardar').disabled = n > 5;
+  }
+
+  $('#cbLista').addEventListener('click', ev => {
+    const b = ev.target.closest('button[data-id]');
+    if (!b) return;
+    const id = b.dataset.id, k = cbSel.indexOf(id);
+    if (k >= 0) cbSel.splice(k, 1); else cbSel.push(id);
+    renderCambio();
+  });
+  $('#cbAgregar').addEventListener('click', () => {
+    const n = parseInt($('#cbNumero').value, 10);
+    if (!Number.isInteger(n) || n < 0 || n > 99) { BL.aviso('Poné un número del 0 al 99.'); return; }
+    const t = J.E.equipos[cbEquipo];
+    let j = t.jugadores.find(x => x.numero === n);
+    if (!j) {
+      j = { id: 'l' + J.idNuevo(), numero: n, nombre: $('#cbNombre').value.trim() };
+      const nuevo = j;
+      J.accion(E => { E.equipos[cbEquipo].jugadores.push(nuevo); });
+    }
+    if (cbSel.indexOf(j.id) < 0 && cbSel.length < 5) cbSel.push(j.id); // si ya hay 5, queda en el banco
+    $('#cbNumero').value = '';
+    $('#cbNombre').value = '';
+    renderCambio();
+  });
+  $('#cbCancelar').addEventListener('click', () => $('#dlgCambio').close());
+  $('#cbGuardar').addEventListener('click', () => {
+    if (cbSel.length > 5) return;
+    J.cambiarJugadores(cbEquipo, cbSel);
+    $('#dlgCambio').close();
   });
 
   /* ---------- Reglas ---------- */
@@ -1059,6 +1130,7 @@ window.BL = window.BL || {};
     if (!E.eventos.length) return '<p class="nota">Todavía no hay jugadas.</p>';
     const nombres = {};
     E.equipos.forEach(t => t.jugadores.forEach(j => { nombres[j.id] = '#' + j.numero + (j.nombre ? ' ' + j.nombre : ''); }));
+    const lista = ids => (ids || []).map(id => nombres[id] || 'jugador').join(', ');
     const marcador = [0, 0];
     const conTanteo = E.eventos.map(ev => {
       const v = { p1: 1, p2: 2, p3: 3, m1: -1 }[ev.tipo];
@@ -1072,7 +1144,9 @@ window.BL = window.BL || {};
       return '<div class="jugada' + (puntos ? ' puntos' : '') + '" style="--c:' + esc(t.color) + '">' +
         '<span class="j-t">' + nomPer(ev.per) + ' ' + BL.fmt.juego(ev.ms) + '</span>' +
         '<span class="j-txt"><b>' + esc(BL.NOMBRES_ACCION[ev.tipo] || ev.tipo) + '</b> ' + esc(t.corto || t.nombre) +
-        (ev.jug ? ' · ' + esc(nombres[ev.jug] || 'jugador') : '') + '</span>' +
+        (ev.jug ? ' · ' + esc(nombres[ev.jug] || 'jugador') : '') +
+        (ev.tipo === 'cambio' ? (ev.entra && ev.entra.length ? '<br>↑ entra ' + esc(lista(ev.entra)) : '') +
+          (ev.sale && ev.sale.length ? '<br>↓ sale ' + esc(lista(ev.sale)) : '') : '') + '</span>' +
         '<span class="j-tanteo">' + tanteo + '</span></div>';
     }).join('') + '</div>';
   }
@@ -1107,7 +1181,7 @@ window.BL = window.BL || {};
     const st = BL.statsJugadores(E);
     const vacio = () => ({ pts: 0, p1: 0, p2: 0, p3: 0, ast: 0, rob: 0, reb: 0, faltas: 0 });
     const filas = t.jugadores.slice().sort((a, b) => a.numero - b.numero)
-      .map(j => ({ numero: j.numero, nombre: j.nombre, s: st[j.id] || vacio() }));
+      .map(j => ({ numero: j.numero, nombre: j.nombre, cancha: (t.enCancha || []).indexOf(j.id) >= 0, s: st[j.id] || vacio() }));
     const ids = new Set(t.jugadores.map(j => j.id));
     E.eventos.forEach(ev => {
       if (ev.eq === i && ev.jug && !ids.has(ev.jug)) {
@@ -1139,7 +1213,7 @@ window.BL = window.BL || {};
         '<h3>' + esc(t.nombre) + ' <small>· tiempos muertos ' + t.tm + '</small></h3>' +
         '<div class="tabla-scroll"><table class="planilla"><thead><tr><th>N°</th><th class="izq">Jugador</th>' +
         COLS.map(c => '<th>' + c[1] + '</th>').join('') + '</tr></thead><tbody>' +
-        filas.map(f => '<tr' + (f.s.faltas >= 5 ? ' class="excluido"' : '') + '><td>' + esc(f.numero) + '</td><td class="izq">' + esc(f.nombre) + '</td>' + celdas(f.s) + '</tr>').join('') +
+        filas.map(f => '<tr' + (f.s.faltas >= 5 ? ' class="excluido"' : '') + '><td>' + esc(f.numero) + '</td><td class="izq">' + (f.cancha ? '<span class="en-cancha" title="En cancha">●</span> ' : '') + esc(f.nombre) + '</td>' + celdas(f.s) + '</tr>').join('') +
         (sin ? '<tr class="sin"><td></td><td class="izq">Sin asignar</td>' + celdas(sin) + '</tr>' : '') +
         '</tbody><tfoot><tr><td></td><td class="izq">TOTAL</td>' + celdas(total) + '</tr></tfoot></table></div></div>';
     }).join('');

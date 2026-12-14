@@ -191,6 +191,12 @@ body.modo-camara #lienzo { max-height: calc(100vh - 170px); }
 .grilla-jugadores small { font-weight: 400; font-size: .75rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .grilla-jugadores i { font-style: normal; font-size: .7rem; color: var(--gris); }
 .grilla-jugadores i.excluido { color: #ff6b6b; }
+.grilla-jugadores .sub { grid-column: 1 / -1; margin: 4px 0 0; font-size: .75rem; color: var(--gris); text-transform: uppercase; letter-spacing: .05em; }
+.grilla-jugadores.cambio button { opacity: .55; }
+.grilla-jugadores.cambio button.dentro { opacity: 1; background: color-mix(in srgb, var(--c) 30%, var(--panel2)); outline: 2px solid var(--c); }
+#cbNota.alerta { color: #ff6b6b; font-weight: 700; }
+.equipo .btn-cambio { flex: 0 0 auto; min-height: 36px; min-width: 40px; padding: 0 .5em; font-size: 1.15rem; }
+.planilla .en-cancha { color: #4caf50; font-size: .7em; vertical-align: middle; }
 .agregar-jugador input[type=number] { flex: 0 0 80px; }
 
 /* ---------- Equipos: plantel ---------- */
